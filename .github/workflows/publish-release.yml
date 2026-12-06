@@ -5,6 +5,9 @@ on:
     tags:
       - '*'
 
+permissions:
+  contents: read
+
 env:
   RELEASE_SIGNING_ENABLED: true
 
@@ -15,17 +18,30 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install JDK
-        uses: actions/setup-java@v4
+      - name: Set up compiler JDK 17
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '17'
+
+      - name: Set up Gradle JDK 25
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: zulu
+          java-version: '25'
           cache: gradle
 
       - name: Release to Maven Central
-        run: ./gradlew publishAndReleaseToMavenCentral -PVERSION_NAME="${GITHUB_REF_NAME}" --no-configuration-cache
+        run: >-
+          ./gradlew publishAndReleaseToMavenCentral -PVERSION_NAME="${GITHUB_REF_NAME}"
+          --no-configuration-cache --no-daemon --max-workers=2 --warning-mode all
+          "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8"
+          "-Pkotlin.daemon.jvmargs=-Xmx512m"
+          "-Dorg.gradle.java.installations.paths=${JAVA_HOME_17_X64},${JAVA_HOME}"
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
